@@ -1,0 +1,131 @@
+// prisma/schema.prisma
+// ShivMind AI - Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ActivityType {
+  LOGIN
+  LOGOUT
+  PROFILE_UPDATE
+  PASSWORD_CHANGE
+  API_CALL
+  REPORT_GENERATED
+  SETTINGS_CHANGED
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model User {
+  id               String           @id @default(cuid())
+  name             String
+  email            String           @unique
+  password         String
+  role             Role             @default(USER)
+  avatar           String?
+  bio              String?
+  company          String?
+  jobTitle         String?
+  phone            String?
+  isEmailVerified  Boolean          @default(false)
+  isActive         Boolean          @default(true)
+  plan             SubscriptionPlan @default(FREE)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  // Relations
+  refreshTokens    RefreshToken[]
+  activities       ActivityLog[]
+  apiKeys          ApiKey[]
+  analytics        UserAnalytics?
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  token      String   @unique
+  userId     String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model ActivityLog {
+  id          String       @id @default(cuid())
+  userId      String
+  type        ActivityType
+  description String
+  ipAddress   String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime     @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("activity_logs")
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  key         String   @unique
+  lastUsed    DateTime?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+}
+
+model UserAnalytics {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  totalRequests   Int      @default(0)
+  successRequests Int      @default(0)
+  failedRequests  Int      @default(0)
+  tokensUsed      BigInt   @default(0)
+  lastActivityAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_analytics")
+}
+
+model DailyMetric {
+  id           String   @id @default(cuid())
+  date         DateTime @unique
+  totalUsers   Int      @default(0)
+  activeUsers  Int      @default(0)
+  totalCalls   Int      @default(0)
+  revenue      Float    @default(0)
+  createdAt    DateTime @default(now())
+
+  @@map("daily_metrics")
+}
